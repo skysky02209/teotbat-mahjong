@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>텃밭 마작 · 물 거르면 작물이 어떻게 바뀌나 (미리보기)</title>
+<style>
+  :root { --green: #4f7a3a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; background: #f6efdf; color: #3d3226; }
+  header { padding: 16px; background: #fffaf0; border-bottom: 1px solid #e5d8bb; position: sticky; top: 0; z-index: 5; }
+  h1 { margin: 0 0 4px; font-size: 21px; color: var(--green); }
+  header p { margin: 0; font-size: 14px; color: #7a6c58; }
+  .tabs { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .tabs button { border: 2px solid #c9b78f; background: #fff; border-radius: 999px; padding: 7px 14px; font-size: 15px; font-weight: 700; color: #6b5a44; }
+  .tabs button.on { background: var(--green); border-color: var(--green); color: #fff; }
+  section { padding: 14px 12px 4px; }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  h2 small { font-weight: 400; color: #7a6c58; font-size: 13px; margin-left: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .cell { background: rgba(255,250,240,.95); border-radius: 14px; padding: 8px 4px 10px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+  .cell img { width: 100%; max-width: 110px; display: block; margin: 0 auto; }
+  .cell b { display: block; font-size: 14px; margin-top: 2px; }
+  .cell span { font-size: 12px; color: #6b5a44; }
+  .stagehead { font-size: 13px; color: #8f7f66; margin: 10px 2px 4px; }
+  /* 게임과 같은 효과 */
+  .thirsty { box-shadow: 0 0 0 3px #f2a516; }
+  .thirsty img { filter: saturate(.6) brightness(.95); transform-origin: 50% 90%; animation: droop 2.4s ease-in-out infinite; }
+  @keyframes droop { 0%,100% { transform: rotate(-3deg); } 50% { transform: rotate(-7deg) translateY(2px); } }
+  .sick { box-shadow: 0 0 0 3px #c0683a; }
+  .sick img { filter: sepia(.7) saturate(.8) hue-rotate(-20deg); transform-origin: 50% 90%; animation: shiver 3s ease-in-out infinite; }
+  @keyframes shiver { 0%,80%,100% { transform: rotate(-8deg); } 84% { transform: rotate(-5deg); } 88% { transform: rotate(-10deg); } 92% { transform: rotate(-6deg); } }
+  .real img { filter: none !important; }
+  .thirsty.real img { animation: droop-soft 2.8s ease-in-out infinite; }
+  @keyframes droop-soft { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(-2deg); } }
+  .sick.real img { animation: none; }
+  .dead.real img { transform: none !important; }
+  .dead img { filter: grayscale(1) brightness(.8) sepia(.3); transform-origin: 50% 90%; transform: rotate(-14deg) translateY(6px); }
+  .play { margin: 6px 12px 0; background: #fffaf0; border-radius: 16px; padding: 12px; box-shadow: 0 2px 6px rgba(0,0,0,.1); display: flex; gap: 14px; align-items: center; }
+  .play .cell { width: 150px; flex: none; }
+  .play .info { flex: 1; }
+  .play .day { font-size: 26px; font-weight: 800; color: var(--green); }
+  .play p { margin: 4px 0 10px; font-size: 15px; }
+  .play button { border: 0; border-radius: 12px; background: var(--green); color: #fff; font-size: 15px; font-weight: 700; padding: 10px 14px; }
+  .note { font-size: 13px; color: #7a6c58; padding: 12px 16px 30px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<header>
+  <h1>물을 거르면 작물이 어떻게 바뀌나요?</h1>
+  <p>게임 속 "내 밭"과 같은 그림·움직임입니다. "새 그림 ✓"는 제미나이 그림, 나머지는 원래 그림에 색·움직임만 입힌 상태예요.</p>
+  <div class="tabs" id="crops"></div>
+</header>
+
+<section>
+  <h2>하루씩 거를 때 <small>자동으로 하루씩 넘어가요</small></h2>
+</section>
+<div class="play">
+  <div class="cell" id="demo"><img alt=""><b></b><span></span></div>
+  <div class="info">
+    <div class="day" id="day"></div>
+    <p id="desc"></p>
+    <button id="toggle">멈춤</button>
+  </div>
+</div>
+
+<section>
+  <h2>단계별 · 상태별 모습 <small>정상 / 목마름 / 병 / 죽음</small></h2>
+  <div id="table"></div>
+</section>
+
+<p class="note">
+  · 씨앗 단계: 물을 걸러도 병들거나 죽지 않아요. 목마름 표시만 뜨고 자라지 않아요.<br>
+  · 정상: 어제 물을 줬어요.<br>
+  · 목마름(1일 거름): 색이 살짝 바래고 주황 테두리, 천천히 고개를 숙여요.<br>
+  · 병(2일 거름): 누렇게 변하고 가끔 부르르 떨어요. 치료약(코인 40)으로 고쳐요.<br>
+  · 죽음(4일 거름): 회색으로 쓰러져요. 영양제(코인 120)로 살리거나 새로 심어요.<br>
+  움직임이 마음에 안 들면 상태별 그림을 따로 그려서 바꿀 수 있어요.
+</p>
+
+<script>
+  const CROPS = [['lettuce', '상추'], ['tomato', '토마토'], ['strawberry', '딸기']];
+  const STAGES = ['씨앗', '새싹', '모종', '쑥쑥', '수확!'];
+  const STATES = [
+    ['ok', '정상', '어제 물 줌'],
+    ['thirsty', '목마름', '1일 거름'],
+    ['sick', '병', '2일 거름'],
+    ['dead', '죽음', '4일 거름'],
+  ];
+  const STATE_IMGS = new Set(["grow_1_seed_thirsty", "grow_2_sprout_dead", "grow_2_sprout_sick", "grow_2_sprout_thirsty", "grow_3_seedling_dead", "grow_3_seedling_sick", "grow_3_seedling_thirsty", "grow_lettuce_4_dead", "grow_lettuce_4_sick", "grow_lettuce_4_thirsty", "grow_strawberry_4_dead", "grow_strawberry_4_sick", "grow_strawberry_4_thirsty", "grow_tomato_4_dead", "grow_tomato_4_sick", "grow_tomato_4_thirsty"]);
+  const base = (id, st) => ['grow_1_seed', 'grow_2_sprout', 'grow_3_seedling'][st] ?? `grow_${id}_${st + 1}`;
+  const has = (id, st, look) => look !== 'ok' && STATE_IMGS.has(`${base(id, st)}_${look}`);
+  const img = (id, st, look = 'ok') => `grow/${base(id, st)}${has(id, st, look) ? '_' + look : ''}.webp`;
+  let crop = 'tomato';
+
+  function drawTable() {
+    const t = document.getElementById('table');
+    t.innerHTML = '';
+    STAGES.slice(0, 4).forEach((name, st) => {
+      const h = document.createElement('div'); h.className = 'stagehead'; h.textContent = `${st + 1}단계 · ${name}`; t.appendChild(h);
+      const g = document.createElement('div'); g.className = 'grid';
+      STATES.forEach(([cls, label, sub]) => {
+        if (st === 0 && (cls === 'sick' || cls === 'dead')) {
+          g.insertAdjacentHTML('beforeend', `<div class="cell"><img src="${img(crop, 0)}" alt="" style="opacity:.35"><b>${label}</b><span>씨앗은 없음</span></div>`);
+          return;
+        }
+        const real = has(crop, st, cls);
+        g.insertAdjacentHTML('beforeend', `<div class="cell ${cls}${real ? ' real' : ''}"><img src="${img(crop, st, cls)}" alt=""><b>${label}</b><span>${real ? '새 그림 ✓' : sub}</span></div>`);
+      });
+      t.appendChild(g);
+    });
+  }
+  function drawTabs() {
+    const c = document.getElementById('crops'); c.innerHTML = '';
+    CROPS.forEach(([id, name]) => {
+      const b = document.createElement('button'); b.textContent = name; b.className = id === crop ? 'on' : '';
+      b.onclick = () => { crop = id; drawTabs(); drawTable(); showDay(); };
+      c.appendChild(b);
+    });
+  }
+  // 하루씩 거르기 데모
+  const DAYS = [
+    ['ok', '물 준 날', '오늘 물을 줬어요. 잘 자라요.'],
+    ['thirsty', '1일 거름', '목말라요! 오늘 물을 주면 바로 괜찮아져요.'],
+    ['sick', '2일 거름', '병이 들었어요. 치료약을 써야 다시 자라요.'],
+    ['sick', '3일 거름', '아직 병든 상태예요. 하루 더 거르면 죽어요.'],
+    ['dead', '4일 거름', '시들어 죽었어요. 영양제로 살리거나 새로 심어요.'],
+  ];
+  let day = 0, timer = null;
+  function showDay() {
+    const [cls, label, desc] = DAYS[day];
+    const d = document.getElementById('demo');
+    d.className = `cell ${cls}${has(crop, 1, cls) ? ' real' : ''}`;
+    d.querySelector('img').src = img(crop, 1, cls);
+    d.querySelector('b').textContent = `${CROPS.find((c) => c[0] === crop)[1]} · 새싹`;
+    d.querySelector('span').textContent = label;
+    document.getElementById('day').textContent = label;
+    document.getElementById('desc').textContent = desc;
+  }
+  function run() { timer = setInterval(() => { day = (day + 1) % DAYS.length; showDay(); }, 2200); }
+  document.getElementById('toggle').onclick = (e) => {
+    if (timer) { clearInterval(timer); timer = null; e.target.textContent = '다시 재생'; }
+    else { run(); e.target.textContent = '멈춤'; }
+  };
+  drawTabs(); drawTable(); showDay(); run();
+</script>
+</body>
+</html>
